@@ -5,12 +5,12 @@ const names = {
   cream:'奶油', cocoa:'巧克力酱', jam:'草莓酱', sugar:'糖粉', honey:'蜂蜜淋线', none:'不加抹酱',
 };
 const plates = ['ivory','red','blue','yellow','pink','green'];
-const plateLimits = [37, 29, 23, 19, 24, 22];
+const plateLimits = [112, 104, 100, 100, 106, 104];
 const foods = { strawberry:98, banana:78, blueberry:39, kiwi:92, lemon:90, rosemary:92, caramel:65, chocolate:65 };
 const spreads = { cream:'#fff1cf', cocoa:'#75402e', jam:'#bd4860' };
 const steps = ['基底','抹酱','配料','点缀','摆盘'];
 const titles = ['先选一种基底','抹一点喜欢的酱','摆上喜欢的配料','加一点点缀','挑一只喜欢的盘'];
-const descriptions = ['今天想做吐司，还是松饼？','选一种抹酱，也可以直接继续。','选好配料，再点食物。可以连续放置。','糖粉和蜂蜜可以单独添加。','滑动挑选花纹，拖动食物调整摆位。'];
+const descriptions = ['今天想做吐司，还是松饼？','选一种抹酱，也可以直接继续。','选好配料，再点食物。可以连续放置。','糖粉和蜂蜜可以单独添加。','挑选花纹，直接拖动食物自由摆位。'];
 const storageKey = 'little-dessert-table-v1';
 const fresh = () => ({step:0, reached:0, base:null, spread:'none', toppings:[], finish:[], plate:'ivory', x:0, y:0});
 let state = fresh();
@@ -45,6 +45,10 @@ function limit(x,y,radius) {
   const scale = Math.min(1,radius / distance);
   return {x:x * scale,y:y * scale};
 }
+function platingPoint(x,y) {
+  const radius = plateLimits[plates.indexOf(state.plate)] + (state.base === 'pancake' ? 34 : 0);
+  return limit(x,y,radius);
+}
 function foodPoint(x,y) {
   if (state.base === 'pancake') return limit(x,y,146);
   return {x:Math.max(-138,Math.min(138,x)),y:Math.max(-136,Math.min(136,y))};
@@ -62,6 +66,62 @@ function sprite(ctx,id,x,y,size,angle=0) {
   ctx.translate(x,y);
   ctx.rotate(angle);
   ctx.drawImage(image,-width/2,-height/2,width,height);
+  ctx.restore();
+}
+function drawSpread(ctx) {
+  const palette = {
+    cream:['#fff2d7','#e9cf9c','#fff9eb'],
+    cocoa:['#6b3826','#452519','#a66845'],
+    jam:['#c45261','#8e2f43','#ee8b86'],
+  };
+  const [body,shade,light] = palette[state.spread];
+  ctx.save();
+  ctx.beginPath();
+  const count = 72;
+  for (let i=0;i<=count;i++) {
+    const angle = i/count * Math.PI*2;
+    // A softened square follows the toast, while the pancake uses a round smear.
+    const roundness = state.base === 'pancake' ? 1 : .43;
+    const wave = 1 + .022*Math.sin(angle*7) + .014*Math.cos(angle*11);
+    const x = Math.sign(Math.cos(angle))*Math.pow(Math.abs(Math.cos(angle)),roundness)*137*wave;
+    const y = Math.sign(Math.sin(angle))*Math.pow(Math.abs(Math.sin(angle)),roundness)*139*wave;
+    if (i===0) ctx.moveTo(x,y);
+    else ctx.lineTo(x,y);
+  }
+  ctx.closePath();
+  const wash = ctx.createLinearGradient(-100,-130,95,145);
+  wash.addColorStop(0,light);
+  wash.addColorStop(.28,body);
+  wash.addColorStop(1,shade);
+  ctx.globalAlpha = state.spread === 'jam' ? .79 : .92;
+  ctx.fillStyle = wash;
+  ctx.shadowColor = shade+'65';
+  ctx.shadowBlur = 4;
+  ctx.shadowOffsetY = 2;
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.clip();
+  ctx.lineCap = 'round';
+  // Broad translucent knife strokes retain some of the toasted texture underneath.
+  for (let i=0;i<11;i++) {
+    const y = -125+i*25;
+    ctx.beginPath();
+    ctx.moveTo(-153,y+7);
+    ctx.bezierCurveTo(-55,y-14,40,y+19,151,y-5);
+    ctx.strokeStyle = i%3===0 ? shade : light;
+    ctx.globalAlpha = i%3===0 ? .09 : .15;
+    ctx.lineWidth = 4+i%3*3;
+    ctx.stroke();
+  }
+  for (let i=0;i<160;i++) {
+    const x = Math.sin(i*91.7)*145;
+    const y = Math.cos(i*43.3)*145;
+    ctx.globalAlpha = state.spread==='jam' ? .21 : .09;
+    ctx.fillStyle = i%3===0 ? shade : light;
+    ctx.beginPath();
+    ctx.ellipse(x,y,state.spread==='jam' ? 1.2 : 2.5,.8,i,0,Math.PI*2);
+    ctx.fill();
+  }
   ctx.restore();
 }
 function draw(target=canvas, exported=false) {
@@ -87,15 +147,7 @@ function draw(target=canvas, exported=false) {
   ctx.shadowOffsetY = 6;
   sprite(ctx,state.base,0,0,354);
   ctx.restore();
-  if (state.spread !== 'none') {
-    ctx.beginPath();
-    if (state.base === 'pancake') ctx.ellipse(0,0,144,146,-.12,0,2*Math.PI);
-    else ctx.roundRect(-140,-143,280,286,[37,35,25,28]);
-    ctx.globalAlpha = .86;
-    ctx.fillStyle = spreads[state.spread];
-    ctx.fill();
-    ctx.globalAlpha = 1;
-  }
+  if (state.spread !== 'none') drawSpread(ctx);
   state.toppings.forEach(topping => {
     ctx.save();
     ctx.shadowColor = '#53321838';
@@ -188,7 +240,7 @@ function nudge(x,y) {
   if (!x && !y) {
     change(() => Object.assign(state,{x:0,y:0}));
   } else if (state.step === 4) {
-    change(() => Object.assign(state,limit(state.x+x,state.y+y,plateLimits[plates.indexOf(state.plate)])));
+    change(() => Object.assign(state,platingPoint(state.x+x,state.y+y)));
   } else if (selected >= 0) {
     const item = state.toppings[selected];
     change(() => Object.assign(item,foodPoint(item.x+x,item.y+y)));
@@ -245,7 +297,7 @@ function render() {
   })));
   if (step === 4) cards = plates.map((id,i) => card(id,state.plate===id,() => {
     if (state.plate===id) return;
-    change(() => { state.plate=id; Object.assign(state,limit(state.x,state.y,plateLimits[i])); });
+    change(() => { state.plate=id; Object.assign(state,platingPoint(state.x,state.y)); });
   }));
   if (cards.length) {
     const choices = group('cards',cards);
@@ -267,7 +319,7 @@ function render() {
     }
   }
   if (step === 4) panel.append(arrows(true));
-  $('hint').textContent = step===2 ? (ingredient ? '点食物放一份'+names[ingredient] : '点选或拖动已放的配料') : step===4 ? names[state.plate]+' · 可拖动食物微调' : '';
+  $('hint').textContent = step===2 ? (ingredient ? '点食物放一份'+names[ingredient] : '点选或拖动已放的配料') : step===4 ? names[state.plate]+' · 拖动食物摆位，点居中复位' : '';
   $('hint').hidden = done;
   $('actions').replaceChildren(...(done
     ? [button('返回修改',() => go(4)),button('再做一份',restart),button('保存图片',exportImage,{primary:true})]
@@ -279,6 +331,7 @@ function chooseBase(id) {
   if (state.base===id) return;
   const previous = structuredClone(state);
   state.base=id;
+  Object.assign(state,platingPoint(state.x,state.y));
   if (state.toppings.some(item => !allowed(item.x,item.y))) {
     if (!confirm('换基底会微调部分配料位置。继续换吗？')) { state=previous; return; }
     state.toppings.forEach(item => Object.assign(item,foodPoint(item.x,item.y)));
@@ -300,7 +353,7 @@ canvas.onpointerdown = event => {
   const {x,y} = pointer(event);
   if (state.step===2 && ingredient) { drag={id:event.pointerId,place:true}; canvas.setPointerCapture(event.pointerId); return; }
   if (state.step===2) {
-    selected=state.toppings.findLastIndex(item => Math.hypot(item.x-x,item.y-y)<Math.max(23,foods[item.id]/2));
+    selected=state.toppings.findLastIndex(item => Math.hypot(item.x-x,item.y-y)<Math.max(22*800/canvas.getBoundingClientRect().width,foods[item.id]/2));
     render();
     if (selected<0) return;
   } else if (!allowed(x,y)) return;
@@ -313,7 +366,7 @@ canvas.onpointermove = event => {
     const scale = 800/canvas.getBoundingClientRect().width;
     const x = drag.x+(event.clientX-drag.clientX)*scale, y = drag.y+(event.clientY-drag.clientY)*scale;
     drag.invalid = state.step===2 && !allowed(x,y);
-    Object.assign(drag.item,state.step===2 ? foodPoint(x,y) : limit(x,y,plateLimits[plates.indexOf(state.plate)]));
+    Object.assign(drag.item,state.step===2 ? foodPoint(x,y) : platingPoint(x,y));
     draw();
   } else if (event.pointerType==='mouse' && state.step===2 && ingredient) {
     ghost=pointer(event);
