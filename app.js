@@ -68,61 +68,68 @@ function sprite(ctx,id,x,y,size,angle=0) {
   ctx.drawImage(image,-width/2,-height/2,width,height);
   ctx.restore();
 }
+const spreadTextures = new Map();
 function drawSpread(ctx) {
-  const palette = {
-    cream:['#fff2d7','#e9cf9c','#fff9eb'],
-    cocoa:['#6b3826','#452519','#a66845'],
-    jam:['#c45261','#8e2f43','#ee8b86'],
-  };
-  const [body,shade,light] = palette[state.spread];
-  ctx.save();
-  ctx.beginPath();
-  const count = 72;
-  for (let i=0;i<=count;i++) {
-    const angle = i/count * Math.PI*2;
-    // A softened square follows the toast, while the pancake uses a round smear.
-    const roundness = state.base === 'pancake' ? 1 : .43;
-    const wave = 1 + .022*Math.sin(angle*7) + .014*Math.cos(angle*11);
-    const x = Math.sign(Math.cos(angle))*Math.pow(Math.abs(Math.cos(angle)),roundness)*137*wave;
-    const y = Math.sign(Math.sin(angle))*Math.pow(Math.abs(Math.sin(angle)),roundness)*139*wave;
-    if (i===0) ctx.moveTo(x,y);
-    else ctx.lineTo(x,y);
+  if (!images[state.base]?.naturalWidth) return;
+  const key = state.base + ':' + state.spread;
+  if (!spreadTextures.has(key)) {
+    const layer = document.createElement('canvas');
+    layer.width = layer.height = 320;
+    const paint = layer.getContext('2d');
+    sprite(paint,state.base,160,160,354);
+    const bread = paint.getImageData(0,0,320,320);
+    const texture = paint.createImageData(320,320);
+    const colors = {
+      cream:[248,232,191],
+      cocoa:[102,53,28],
+      jam:[177,52,48],
+    };
+    const color = colors[state.spread];
+    for (let y=0;y<320;y++) {
+      for (let x=0;x<320;x++) {
+        const px=x-160, py=y-160;
+        const index=(y*320+x)*4;
+        const angle=Math.atan2(py,px);
+        // Uneven knife edges feather into the crumb with small uncovered patches.
+        const edge=1+.055*Math.sin(angle*5+.7)+.025*Math.sin(angle*13);
+        const power=state.base==='pancake' ? 2 : 4.8;
+        const distance=Math.pow(Math.pow(Math.abs(px/139),power)+Math.pow(Math.abs(py/141),power),1/power);
+        const feather=Math.max(0,Math.min(1,(edge-distance)*13));
+        if (!feather) continue;
+        const grain=(Math.sin(x*127.1+y*311.7)*43758.5453)%1;
+        const crumb=(bread.data[index]*.3+bread.data[index+1]*.59+bread.data[index+2]*.11)/255;
+        const sweep=py+.17*px+11*Math.sin(px/72);
+        const ridge=Math.pow(Math.max(0,Math.cos(sweep/10+Math.sin(px/45)*.7)),12);
+        const thin=.5+.5*Math.sin(px/36+py/61);
+        const pores=Math.max(0,(.52-crumb)*1.5);
+        const opacity=(state.spread==='cream' ? .78 : .6)+thin*.13-pores*.6+ridge*.09;
+        const light=(crumb-.64)*47+grain*5+ridge*18;
+        for (let channel=0;channel<3;channel++) {
+          texture.data[index+channel]=color[channel]+light;
+        }
+        texture.data[index+3]=255*feather*Math.max(0,opacity)*bread.data[index+3]/255;
+      }
+    }
+    paint.clearRect(0,0,320,320);
+    paint.putImageData(texture,0,0);
+    // Short, curved ridges catch the light along the paths of the spreading knife.
+    paint.save();
+    paint.globalCompositeOperation='source-atop';
+    paint.lineCap='round';
+    for (let i=0;i<7;i++) {
+      const y=54+i*32;
+      paint.beginPath();
+      paint.moveTo(49+i%3*8,y+16);
+      paint.bezierCurveTo(90,y-4,194,y+30,259-i%2*14,y-3);
+      paint.strokeStyle=state.spread==='cream' ? '#fffae8' : '#ffdbb8';
+      paint.globalAlpha=state.spread==='cream' ? .22 : .1;
+      paint.lineWidth=1.4;
+      paint.stroke();
+    }
+    paint.restore();
+    spreadTextures.set(key,layer);
   }
-  ctx.closePath();
-  const wash = ctx.createLinearGradient(-100,-130,95,145);
-  wash.addColorStop(0,light);
-  wash.addColorStop(.28,body);
-  wash.addColorStop(1,shade);
-  ctx.globalAlpha = state.spread === 'jam' ? .79 : .92;
-  ctx.fillStyle = wash;
-  ctx.shadowColor = shade+'65';
-  ctx.shadowBlur = 4;
-  ctx.shadowOffsetY = 2;
-  ctx.fill();
-  ctx.shadowColor = 'transparent';
-  ctx.clip();
-  ctx.lineCap = 'round';
-  // Broad translucent knife strokes retain some of the toasted texture underneath.
-  for (let i=0;i<11;i++) {
-    const y = -125+i*25;
-    ctx.beginPath();
-    ctx.moveTo(-153,y+7);
-    ctx.bezierCurveTo(-55,y-14,40,y+19,151,y-5);
-    ctx.strokeStyle = i%3===0 ? shade : light;
-    ctx.globalAlpha = i%3===0 ? .09 : .15;
-    ctx.lineWidth = 4+i%3*3;
-    ctx.stroke();
-  }
-  for (let i=0;i<160;i++) {
-    const x = Math.sin(i*91.7)*145;
-    const y = Math.cos(i*43.3)*145;
-    ctx.globalAlpha = state.spread==='jam' ? .21 : .09;
-    ctx.fillStyle = i%3===0 ? shade : light;
-    ctx.beginPath();
-    ctx.ellipse(x,y,state.spread==='jam' ? 1.2 : 2.5,.8,i,0,Math.PI*2);
-    ctx.fill();
-  }
-  ctx.restore();
+  ctx.drawImage(spreadTextures.get(key),-160,-160);
 }
 function draw(target=canvas, exported=false) {
   const ctx = target.getContext('2d');
