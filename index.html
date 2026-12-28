@@ -4,24 +4,35 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f8f2e7">
+<meta name="description" content="做一份甜点，挑一只漂亮盘子，收藏今天的小小作品。">
 <title>小小甜品桌</title>
-<link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
+<link rel="stylesheet" href="style.css?v=2">
+<script type="module" src="app.js?v=2"></script>
 </head>
 <body>
-<header><a href="./" class="brand"><span>小小甜品桌</span><small>Little Dessert Table</small></a><button id="undo">撤销</button></header>
+<header>
+<a href="./" class="brand"><span>小小甜品桌</span><small>Little Dessert Table</small></a>
+<div class="header-actions"><button id="album-button">我的相册</button><button id="undo">撤销</button></div>
+</header>
 <main>
 <nav id="steps" aria-label="制作步骤"></nav>
 <div class="workspace">
 <section class="table" aria-label="作品预览">
-<div class="cloth"></div>
-<canvas id="plate" width="800" height="800" tabindex="0" aria-label="俯视餐盘，可用方向键移动并按回车放置"></canvas>
+<canvas id="plate" width="800" height="800" tabindex="0" aria-label="俯视餐盘，用方向键移动，回车放置配料"></canvas>
 <p id="hint" aria-live="polite"></p>
+<div id="selection-tray" hidden aria-label="配料快捷操作"></div>
 </section>
 <aside id="panel"></aside>
 </div>
 <footer id="actions"></footer>
 <p id="status" role="status"></p>
 </main>
+<dialog id="album-dialog" aria-labelledby="album-title">
+<div class="dialog-heading"><h1 id="album-title">我的甜品相册</h1><button id="close-album" aria-label="关闭相册">关闭</button></div>
+<p id="album-count"></p>
+<p id="album-message" role="status"></p>
+<button id="restore-deleted" hidden>恢复刚移除的作品</button>
+<div id="album-grid"></div>
+</dialog>
 </body>
 </html>
