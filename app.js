@@ -11,7 +11,6 @@ let history=[];
 let ingredient=null, selected=null, space='food', category=0, ghost=null, drag=null;
 let savedDelete=null, busy=false, assetsLoaded=false;
 const titles=['选一份今天的甜点','抹一点喜欢的酱','摆上喜欢的配料','加一点点缀','挑盘子，自由摆'];
-const descriptions=['吐司、松饼，或是新出炉的酥点。','薄薄涂开，让烤过的纹理透出来。','点选配料，再点画面放置；切到调整可拖动。','糖粉和蜂蜜可以单独添加。','点选食物或盘边配料，拖动调整位置。'];
 
 function status(message='') {
   $('status').textContent=message;
@@ -248,7 +247,6 @@ function render() {
   if (done) {
     renderFinish(panel);
   } else {
-    panel.append(text('p',descriptions[state.step]));
     let cards=[];
     if (state.step===0) cards=bases.map(id=>card(id,state.base===id,()=>chooseBase(id)));
     if (state.step===1) cards=['none',...Object.keys(spreads)].map(id=>card(id,state.spread===id,()=>change(()=>{state.spread=id;})));
@@ -280,10 +278,8 @@ function render() {
       if (toolbar) panel.append(toolbar);
     }
   }
-  $('hint').textContent=state.step===2
-    ? ingredient ? '点'+(space==='plate' ? '盘面' : '食物')+'放一份'+names[ingredient] : '点选配料拖动，或用下方列表选择'
-    : state.step===4 ? '拖动摆位 · 旋转和缩放在下方' : '';
-  $('hint').hidden=done || ![2,4].includes(state.step);
+  $('hint').textContent=ingredient ? '点'+(space==='plate' ? '盘面' : '食物')+'放置'+names[ingredient] : '';
+  $('hint').hidden=state.step!==2 || !ingredient;
   $('actions').replaceChildren(...(done ? [
     button('返回修改',()=>go(4)),button('再做一份',restart),button('保存图片',()=>exportImage(false),{primary:true,disabled:busy}),
   ] : [
@@ -309,8 +305,6 @@ function render() {
   draw();
 }
 function renderFinish(panel) {
-  const used=[state.base,state.spread,...state.toppings.map(item=>item.id),...state.finish];
-  panel.append(text('p',[...new Set(used)].filter(id=>id && id!=='none').map(id=>names[id]).join(' · '),'ingredients'));
   const titleLabel=document.createElement('label');
   titleLabel.className='title-field';
   const titleInput=document.createElement('input');
@@ -486,7 +480,7 @@ function saveToAlbum() {
     state:structuredClone(state),thumbnail:imageCanvas(state,{thumbnail:true}).toDataURL('image/jpeg',.8)};
   if (index>=0) album.splice(index,1);
   album.unshift(entry);
-  if (writeAlbum(album)) { render(); status('作品已存入相册，可随时打开继续修改。'); }
+  if (writeAlbum(album)) { render(); status('已存入相册。'); }
 }
 function openAlbum() {
   saveDraft();
@@ -498,7 +492,7 @@ function renderAlbum() {
   const grid=$('album-grid');
   const album=readAlbum();
   grid.replaceChildren();
-  $('album-count').textContent=album.length+' / 24 份作品 · 保存在当前浏览器';
+  $('album-count').textContent=album.length+' / 24 · 本机保存';
   $('restore-deleted').hidden=!savedDelete;
   if (!album.length) grid.append(text('p','还没有收藏，完成一盘后点「存入相册」。','empty-album'));
   for (const entry of album) {

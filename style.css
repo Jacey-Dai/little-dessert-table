@@ -15,7 +15,6 @@ header{border-bottom:1px solid var(--line);background:var(--paper);padding:12px 
 .brand{text-decoration:none;color:var(--ink);display:grid;flex-shrink:0}
 .brand span,h1{font-family:"Songti SC","Noto Serif CJK SC",serif;font-weight:800}
 .brand span{font-size:24px;letter-spacing:.07em}
-.brand small{font:italic 14px Georgia,serif;color:#776357}
 .header-actions{display:flex;gap:8px}
 main{max-width:1160px;margin:auto;padding:16px 20px 0}
 nav{display:flex;gap:8px;overflow:auto;padding:4px 3px 13px}
@@ -26,7 +25,7 @@ nav [aria-current=step]{background:var(--pink);border-color:#cb8790;color:#812d3
 canvas{display:block;width:min(100%,600px);height:auto;touch-action:none;user-select:none;border-radius:12px}
 #hint{min-height:24px;text-align:center;color:var(--muted);margin:2px 6px 6px;font-size:13px}
 aside{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:18px;min-width:0}
-h1{font-size:26px;margin:0 0 4px;line-height:1.35}
+h1{font-size:26px;margin:0 0 12px;line-height:1.35}
 h2{font-size:15px;margin:17px 0 8px;font-weight:650}
 aside p{color:var(--muted);margin:0 0 12px;font-size:14px}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -51,7 +50,6 @@ footer{display:flex;gap:8px;justify-content:space-between;padding:12px 0 0}
 .done .workspace{grid-template-columns:minmax(0,1fr) minmax(300px,340px)}
 .done .table{order:0}
 .done canvas{width:min(100%,550px);max-height:72dvh;object-fit:contain}
-.done aside .ingredients{font-size:12px;line-height:1.7}
 .title-field{display:grid;gap:5px;margin-top:15px;font-size:13px}
 .title-field input{font:inherit;font-size:16px;width:100%;padding:11px;background:white;color:var(--ink);border:1px solid var(--line);border-radius:9px}
 .backgrounds{display:grid;grid-template-columns:1fr 1fr;gap:7px}
@@ -76,7 +74,6 @@ dialog::backdrop{background:#34271d70;backdrop-filter:blur(3px)}
 @media(max-width:700px){
   header{padding:9px 12px}
   .brand span{font-size:20px}
-  .brand small{font-size:12px}
   .header-actions{gap:5px}
   .header-actions button{padding:6px 9px;font-size:13px}
   main{padding:8px 10px 0}
