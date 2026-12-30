@@ -6,7 +6,8 @@ import {images,assetReady,renderScene,imageCanvas,missingAssets} from './rendere
 
 const $=id=>document.getElementById(id);
 const canvas=$('plate');
-let state=readDraft();
+let state=fresh();
+try { localStorage.removeItem(storageKey); } catch {}
 let history=[];
 let ingredient=null, selected=null, space='food', category=0, ghost=null, drag=null;
 let savedDelete=null, busy=false, assetsLoaded=false;
@@ -16,19 +17,10 @@ function status(message='') {
   $('status').textContent=message;
   if ($('album-dialog').open) $('album-message').textContent=message;
 }
-function readDraft() {
-  try { return normalize(JSON.parse(localStorage.getItem(storageKey))); }
-  catch { return fresh(); }
-}
-function saveDraft() {
-  try { localStorage.setItem(storageKey,JSON.stringify(state)); return true; }
-  catch { status('草稿保存失败，浏览器存储可能已满。请先保存图片。'); return false; }
-}
 function record(previous) {
   if (JSON.stringify(previous)===JSON.stringify(state)) return;
   history.push(previous);
   if (history.length>80) history.shift();
-  saveDraft();
   render();
 }
 function change(edit) {
@@ -52,7 +44,6 @@ function go(step) {
   selected=step===4 ? 'food' : null;
   ghost=null;
   cursor={x:0,y:0};
-  saveDraft();
   status();
   render();
 }
@@ -316,7 +307,6 @@ function renderFinish(panel) {
   titleInput.oninput=()=>{
     state.title=titleInput.value;
     panel.querySelector('h1').textContent=state.title||'可以开动了';
-    saveDraft();
     draw();
   };
   titleLabel.append(text('span','作品名称'),titleInput);
@@ -452,15 +442,31 @@ $('undo').onclick=()=>{
   state={...previous,step,reached:Math.max(previous.reached,state.reached)};
   selected=null;
   ghost=null;
-  saveDraft();
   render();
 };
-function restart() {
-  if (!confirm('开始新作品会替换当前草稿。想保留的话，可以先存入相册。继续吗？')) return;
+function resetSession() {
   state=fresh();
   history=[];
-  go(0);
+  ingredient=null;
+  selected=null;
+  space='food';
+  category=0;
+  ghost=null;
+  drag=null;
+  savedDelete=null;
+  busy=false;
+  cursor={x:0,y:0};
+  if ($('album-dialog').open) $('album-dialog').close();
+  status();
+  render();
 }
+function restart() {
+  if (!confirm('开始新作品会替换当前摆盘。想保留的话，可以先存入相册。继续吗？')) return;
+  resetSession();
+}
+window.addEventListener('pageshow',event=>{
+  if (event.persisted) resetSession();
+});
 function readAlbum() {
   try {
     const value=JSON.parse(localStorage.getItem(albumKey)||'[]');
@@ -483,7 +489,6 @@ function saveToAlbum() {
   if (writeAlbum(album)) { render(); status('已存入相册。'); }
 }
 function openAlbum() {
-  saveDraft();
   renderAlbum();
   $('album-message').textContent='';
   $('album-dialog').showModal();
@@ -504,7 +509,7 @@ function renderAlbum() {
     article.append(img,text('h2',entry.title));
     article.append(group('tools',[
       button('继续编辑',()=>{
-        if (state.base && state.id!==entry.id && !confirm('打开这份作品会替换当前草稿。继续吗？')) return;
+        if (state.base && state.id!==entry.id && !confirm('打开这份作品会替换当前摆盘。继续吗？')) return;
         state=normalize(entry.state);
         history=[];
         $('album-dialog').close();
@@ -537,10 +542,12 @@ async function exportImage(share) {
   if (busy) return;
   if (!assetsLoaded || missingAssets(state).length) { status('素材还没有就绪，请稍后重试。'); return; }
   busy=true;
+  const exportingId=state.id;
   render();
   try {
     const output=imageCanvas(state,{format:state.format});
     const blob=await new Promise(resolve=>output.toBlob(resolve,'image/png'));
+    if (state.id!==exportingId) return;
     if (!blob) throw new Error('export');
     const file=new File([blob],'little-dessert-'+state.format+'.png',{type:'image/png'});
     if (share && navigator.canShare?.({files:[file]})) {
